@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Render a labeled GTA 6 (Leonida) map image from cached IGN/MapGenie data.
+"""Render a labeled GTA 6 (Leonida) map image from MapGenie tiles and IGN map data.
+
+Marker and region files come from fetch_ign_gta6_map.py, which writes data/
+next to this script. --tile-url is an optional override of the MapGenie template.
 
 Examples:
   python3 render_map.py --region "Watson Bay" --out watson-bay.jpg
@@ -13,6 +16,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -25,9 +29,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_DATA_DIR = Path("/workspace/ign-gta6-map")
+DEFAULT_DATA_DIR = SCRIPT_DIR / "data"
 DEFAULT_CACHE_DIR = SCRIPT_DIR / "tile-cache"
-FETCH_SCRIPT = Path("/workspace/ign-gta6-map/fetch_ign_gta6_map.py")
+FETCH_SCRIPT = SCRIPT_DIR / "fetch_ign_gta6_map.py"
 
 DAY_TILE_URL = "https://tiles.mapgenie.io/games/grand-theft-auto-6/leonida/day-v2/{z}/{y}/{x}.jpg"
 NIGHT_TILE_URL = "https://tiles.mapgenie.io/games/grand-theft-auto-6/leonida/night-v3/{z}/{y}/{x}.jpg"
@@ -101,7 +105,7 @@ def die(msg: str, code: int = 1) -> None:
 def load_json(path: Path):
     if not path.is_file():
         die(
-            f"missing {path}. Refresh the IGN cache with: python3 {FETCH_SCRIPT}"
+            f"missing {path}. From the skill folder run: python3 fetch_ign_gta6_map.py"
         )
     return json.loads(path.read_text())
 
@@ -713,8 +717,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--night", action="store_true", help="Use night-v3 tiles instead of day-v2.")
     p.add_argument("--tile-url", metavar="TEMPLATE", help="Override tile URL template (use {z}, {y}, {x}).")
     p.add_argument("--out", required=True, metavar="PATH", help="Output image path (.jpg or .png).")
-    p.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR), help="IGN cache directory.")
-    p.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR), help="Tile cache directory.")
+    p.add_argument(
+        "--data-dir",
+        default=os.environ.get("GTA6_MAP_DATA_DIR", str(DEFAULT_DATA_DIR)),
+        help="Directory with regions.json and markers.json (default: data/ next to this script, or GTA6_MAP_DATA_DIR).",
+    )
+    p.add_argument(
+        "--cache-dir",
+        default=os.environ.get("GTA6_MAP_CACHE_DIR", str(DEFAULT_CACHE_DIR)),
+        help="Tile cache directory (default: tile-cache/ next to this script, or GTA6_MAP_CACHE_DIR).",
+    )
     p.add_argument("--delay", type=float, default=FETCH_DELAY_S, help="Seconds between tile downloads.")
     args = p.parse_args(argv)
     if not (args.region or args.pin or args.marker):
