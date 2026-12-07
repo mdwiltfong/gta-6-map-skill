@@ -1,44 +1,42 @@
 ---
-name: GTA 6 map maker
-description: Render a labeled GTA 6 (Leonida) map image when the player asks where a place, vehicle, or pin is.
+name: gta6-map
+description: Render a labeled GTA 6 (Leonida) map image when someone asks where a place or pin is.
 ---
 
-# GTA 6 map maker
+# GTA 6 map
 
-When the player asks where something is, render a labeled map instead of describing it in words only.
+When someone asks where something is, render a labeled map instead of only describing it.
+
+Paths below are relative to this skill folder. The scripts read and write `data/` and `tile-cache/` next to themselves.
 
 ## Steps
 
-1. If `/workspace/ign-gta6-map/regions.json` or `markers.json` is missing, refresh the cache:
+1. If `data/regions.json` or `data/markers.json` is missing, download them:
 
-   `python3 /workspace/ign-gta6-map/fetch_ign_gta6_map.py`
+   `python3 fetch_ign_gta6_map.py`
 
-2. Find the place in `regions.json` or `markers.json` (title, category, region). Coordinates are MapGenie lat/lng, not Earth GPS.
+2. Find the place in `data/regions.json` or `data/markers.json` by title, category, or region. Coordinates are MapGenie lat/lng for this tile set, not Earth GPS.
 
-3. Render with `python3 /workspace/gta6-map-skill/render_map.py`. Auto-zoom is capped at 15 (zoom 17 returns 403). Examples:
+3. Render with `python3 render_map.py`. Auto-zoom is capped at 15. Repeat `--region`, `--pin`, and `--marker` as needed.
 
    ```bash
-   python3 /workspace/gta6-map-skill/render_map.py \
-     --region "Watson Bay" --out /tmp/watson-bay.jpg
+   python3 render_map.py --region "Watson Bay" --out watson-bay.jpg
 
-   python3 /workspace/gta6-map-skill/render_map.py \
-     --pin 0.5434372,-0.754769:"Magma Cliffhanger" --zoom 15 \
-     --out /tmp/magma-pin.jpg
+   python3 render_map.py --pin 0.5434372,-0.754769:"Magma Cliffhanger" --zoom 15 --out pin.jpg
 
-   python3 /workspace/gta6-map-skill/render_map.py \
-     --marker "Magma Cliffhanger" --zoom 15 --out /tmp/magma-marker.jpg
+   python3 render_map.py --marker "Magma Cliffhanger" --zoom 15 --out marker.jpg
    ```
 
-   Repeat `--region`, `--pin`, and `--marker` as needed. `--label "Ocean Beach"` adds a region name without a highlight; `--label LAT,LNG:text` places a custom label. `--night` uses night tiles. `--tile-url` overrides the tile template (`{z}/{y}/{x}`).
+   `--label "Ocean Beach"` adds a region name without a highlight. `--label LAT,LNG:text` places a custom label. `--night` uses the night tiles. `--tile-url` optionally overrides the tile template (`{z}`, `{x}`, `{y}`).
 
-4. Open the image and check that the highlight or pin is on the right spot and that labels sit inside the frame.
+4. Open the image. The highlight or pin should be on the right spot, and labels should sit inside the frame.
 
 5. Send the image.
 
 ## Spoilers
 
-Do not label or pin places past the player's recorded story progress. Skip later-chapter markers, tools, and the people who give them.
+Do not pin or label places past the player's story progress. Skip later-chapter locations, tools, and the people who give them.
 
 ## Data source
 
-Tiles and marker/region data belong to MapGenie/IGN and come from undocumented endpoints. Fine for personal use. A public or shared version should let the user supply their own tile URL template with `--tile-url`.
+Tiles and marker/region data are MapGenie's Leonida map, fetched through IGN's public map. `fetch_ign_gta6_map.py` downloads the marker and region metadata. Day and night tiles use the MapGenie tilesets. Sample images in `docs/examples/` were rendered from those tiles.
