@@ -280,8 +280,26 @@ def check_render(tmp: Path) -> None:
     print("PASS local render")
 
 
+def cache_snapshot(path: Path) -> tuple[bool, dict[str, tuple[int, int]]]:
+    """Whether the directory exists, and each file's size and mtime."""
+    if not path.exists():
+        return False, {}
+    files: dict[str, tuple[int, int]] = {}
+    for file in path.rglob("*"):
+        if file.is_file():
+            stat = file.stat()
+            files[str(file.relative_to(path))] = (stat.st_size, stat.st_mtime_ns)
+    return True, files
+
+
 def check_env_dirs(tmp: Path) -> None:
     server, _thread, tile_url = serve()
+    default_cache = ROOT / "tile-cache"
+    created_dir = not default_cache.exists()
+    sentinel = default_cache / "_test_sentinel.txt"
+    default_cache.mkdir(parents=True, exist_ok=True)
+    sentinel.write_text("preexisting")
+    before = cache_snapshot(default_cache)
     try:
         data = tmp / "env-data"
         cache = tmp / "env-cache"
@@ -312,11 +330,18 @@ def check_env_dirs(tmp: Path) -> None:
         assert_image(out)
         if not list(cache.rglob("*.jpg")):
             fail("GTA6_MAP_CACHE_DIR was not used")
-        if (ROOT / "tile-cache").exists():
-            fail("env override still wrote the skill tile-cache")
+        after = cache_snapshot(default_cache)
+        if after != before:
+            fail("env override changed the default tile-cache")
     finally:
         server.shutdown()
         server.server_close()
+        sentinel.unlink(missing_ok=True)
+        if created_dir:
+            try:
+                default_cache.rmdir()
+            except OSError:
+                pass
     print("PASS env data and cache dirs")
 
 
